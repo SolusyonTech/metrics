@@ -2,12 +2,13 @@
 
 TypeScript library for execution tracking with traceId, execution time, and error capture.
 
-## Highlights in v0.3.0
+## Highlights in v0.3.2
 
 - Adds deterministic interval sampling with `sampleInterval`.
 - Adds per-flow interval sampling with `sampleIntervalFlowKey`.
 - Improves `MeasureClass()` to instrument methods found in prototype chains (inherited methods).
 - Improves target resolution in logs to prefer runtime class when available.
+- Preserves reflect metadata in methods.
 
 ## Runtime requirements
 
