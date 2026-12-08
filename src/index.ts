@@ -100,6 +100,36 @@ const MEASURE_WRAPPED = Symbol("metrics.measure.wrapped");
 
 type ClassMethod = (...args: unknown[]) => unknown;
 
+type ReflectWithMetadata = typeof Reflect & {
+  getOwnMetadataKeys?: (target: object) => unknown[];
+  getOwnMetadata?: (metadataKey: unknown, target: object) => unknown;
+  defineMetadata?: (
+    metadataKey: unknown,
+    metadataValue: unknown,
+    target: object,
+  ) => void;
+};
+
+function copyOwnReflectMetadata(source: object, target: object): void {
+  const reflection = Reflect as ReflectWithMetadata;
+  const { getOwnMetadataKeys, getOwnMetadata, defineMetadata } = reflection;
+  if (
+    !getOwnMetadataKeys ||
+    !getOwnMetadata ||
+    !defineMetadata
+  ) {
+    return;
+  }
+
+  getOwnMetadataKeys(source).forEach((metadataKey) => {
+    defineMetadata(
+      metadataKey,
+      getOwnMetadata(metadataKey, source),
+      target,
+    );
+  });
+}
+
 function resolveRuntimeTarget(
   declaredTarget: Function,
   runtimeThis: unknown,
@@ -318,6 +348,7 @@ export function MeasureClass() {
       (wrappedMethod as ClassMethod & { [MEASURE_WRAPPED]?: boolean })[
         MEASURE_WRAPPED
       ] = true;
+      copyOwnReflectMetadata(originalMethod, wrappedMethod);
 
       const ownDescriptor = Object.getOwnPropertyDescriptor(
         ownerPrototype,

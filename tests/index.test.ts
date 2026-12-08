@@ -169,6 +169,72 @@ describe("metrics", () => {
     expect(logs[0].target.name).toBe("SampleService");
   });
 
+  it("should preserve method metadata from other decorators", () => {
+    type ReflectWithMetadata = typeof Reflect & {
+      defineMetadata?: (
+        metadataKey: unknown,
+        metadataValue: unknown,
+        target: object,
+      ) => void;
+      getOwnMetadata?: (metadataKey: unknown, target: object) => unknown;
+      getOwnMetadataKeys?: (target: object) => unknown[];
+    };
+
+    const reflection = Reflect as ReflectWithMetadata;
+    const originalMethods = {
+      defineMetadata: reflection.defineMetadata,
+      getOwnMetadata: reflection.getOwnMetadata,
+      getOwnMetadataKeys: reflection.getOwnMetadataKeys,
+    };
+    const metadata = new WeakMap<object, Map<unknown, unknown>>();
+    const metadataKey = Symbol("scheduler.interval");
+    const metadataValue = { timeout: 1000 };
+
+    reflection.defineMetadata = (key, value, target) => {
+      const targetMetadata = metadata.get(target) ?? new Map();
+      targetMetadata.set(key, value);
+      metadata.set(target, targetMetadata);
+    };
+    reflection.getOwnMetadata = (key, target) =>
+      metadata.get(target)?.get(key);
+    reflection.getOwnMetadataKeys = (target) => [
+      ...(metadata.get(target)?.keys() ?? []),
+    ];
+
+    try {
+      class ScheduledService {
+        execute(): void {}
+      }
+
+      const originalMethod = ScheduledService.prototype.execute;
+      reflection.defineMetadata(metadataKey, metadataValue, originalMethod);
+
+      MeasureClass()(ScheduledService);
+
+      const wrappedMethod = ScheduledService.prototype.execute;
+      expect(wrappedMethod).not.toBe(originalMethod);
+      expect(reflection.getOwnMetadata?.(metadataKey, wrappedMethod)).toEqual(
+        metadataValue,
+      );
+    } finally {
+      if (originalMethods.defineMetadata) {
+        reflection.defineMetadata = originalMethods.defineMetadata;
+      } else {
+        delete reflection.defineMetadata;
+      }
+      if (originalMethods.getOwnMetadata) {
+        reflection.getOwnMetadata = originalMethods.getOwnMetadata;
+      } else {
+        delete reflection.getOwnMetadata;
+      }
+      if (originalMethods.getOwnMetadataKeys) {
+        reflection.getOwnMetadataKeys = originalMethods.getOwnMetadataKeys;
+      } else {
+        delete reflection.getOwnMetadataKeys;
+      }
+    }
+  });
+
   it("should measure inherited class methods with decorator", async () => {
     class BaseRepository {
       async save(value: number): Promise<number> {

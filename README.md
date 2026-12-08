@@ -179,6 +179,7 @@ setMetricsLogger((format) => {
 
 - Instruments own and inherited methods from the prototype chain.
 - Avoids double wrapping of methods already instrumented.
+- Preserves method-level `Reflect` metadata so decorators such as NestJS `@Interval` keep working.
 - For inherited methods, runtime target names in logs reflect the class of `this` when possible.
 
 ## Scripts
